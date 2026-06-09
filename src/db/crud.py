@@ -102,3 +102,128 @@ def list_insider_transactions_by_ticker(
         .limit(limit)
     )
     return db.scalars(stmt).all()
+
+
+# --------------------------------------------------------
+# Insider
+# --------------------------------------------------------
+def get_or_create_insider(
+    db: Session,
+    *,
+    insider_cik: str | None = None,
+    insider_name: str | None = None,
+    issuer_id: int | None = None,
+    role: str | None = None,
+    **extra,
+) -> models.InsiderMaster:
+    """insider_cik(우선) 또는 (insider_name, issuer_id) 기준 get-or-create."""
+    stmt = None
+    if insider_cik:
+        stmt = select(models.InsiderMaster).where(
+            models.InsiderMaster.insider_cik == insider_cik
+        )
+    elif insider_name:
+        stmt = select(models.InsiderMaster).where(
+            models.InsiderMaster.insider_name == insider_name,
+            models.InsiderMaster.issuer_id == issuer_id,
+        )
+
+    if stmt is not None:
+        existing = db.scalar(stmt)
+        if existing:
+            return existing
+
+    insider = models.InsiderMaster(
+        insider_cik=insider_cik,
+        insider_name=insider_name,
+        issuer_id=issuer_id,
+        role=role,
+        **extra,
+    )
+    db.add(insider)
+    db.flush()
+    return insider
+
+
+# --------------------------------------------------------
+# Form 4 적재 (wiring) — collector 가 반환한 dict 리스트를 DB 에 적재
+# --------------------------------------------------------
+def persist_form4_records(db: Session, records: Sequence[dict]) -> dict:
+    """Form 4 정규화 dict 리스트를 filing_events + insider_transactions 에 적재한다.
+
+    - 같은 accession_number 의 거래들을 하나의 FilingEvent 로 묶는다.
+    - 이미 적재된 accession 은 건너뛴다 (INV-004 멱등/중복방지).
+    - 마스터(issuer/insider)는 get-or-create (FR-023).
+
+    Returns:
+        {"filings": 신규공시수, "skipped_filings": 중복스킵수, "transactions": 신규거래수}
+    """
+    result = {"filings": 0, "skipped_filings": 0, "transactions": 0}
+
+    # accession 단위 그룹핑 (입력 순서 보존)
+    groups: dict[str | None, list[dict]] = {}
+    for rec in records:
+        groups.setdefault(rec.get("accession_number"), []).append(rec)
+
+    for accession, recs in groups.items():
+        if accession and filing_exists(db, accession):
+            result["skipped_filings"] += 1
+            continue
+
+        first = recs[0]
+        issuer = get_or_create_issuer(
+            db,
+            cik=first.get("issuer_cik"),
+            ticker=first.get("ticker"),
+            company_name=first.get("issuer_name"),
+        )
+        insider = get_or_create_insider(
+            db,
+            insider_cik=first.get("insider_cik"),
+            insider_name=first.get("insider_name"),
+            issuer_id=issuer.issuer_id,
+            role=first.get("insider_role"),
+        )
+
+        filing = models.FilingEvent(
+            source="EDGAR",
+            form_type="FORM_4",
+            filing_date=first.get("filing_date"),
+            accession_number=accession,
+            issuer_id=issuer.issuer_id,
+            insider_id=insider.insider_id,
+            source_url=first.get("source_url"),
+            parsed_status="ok",
+        )
+        db.add(filing)
+        db.flush()
+        result["filings"] += 1
+
+        for rec in recs:
+            db.add(
+                models.InsiderTransaction(
+                    filing_id=filing.filing_id,
+                    issuer_id=issuer.issuer_id,
+                    insider_id=insider.insider_id,
+                    ticker=rec.get("ticker"),
+                    transaction_date=rec.get("transaction_date"),
+                    filing_date=rec.get("filing_date"),
+                    transaction_code=rec.get("transaction_code"),
+                    transaction_description=rec.get("transaction_description"),
+                    buy_sell=rec.get("buy_sell"),
+                    shares=rec.get("shares"),
+                    price=rec.get("price"),
+                    transaction_value=rec.get("transaction_value"),
+                    shares_owned_after=rec.get("shares_owned_after"),
+                    ownership_type=rec.get("ownership_type"),
+                    is_derivative=bool(rec.get("is_derivative", False)),
+                    is_planned_trade=bool(rec.get("is_planned_trade", False)),
+                    is_option_exercise=bool(rec.get("is_option_exercise", False)),
+                    is_open_market=bool(rec.get("is_open_market", False)),
+                    source_url=rec.get("source_url"),
+                )
+            )
+            result["transactions"] += 1
+
+    db.commit()
+    return result

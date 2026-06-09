@@ -1,24 +1,30 @@
-"""Form 4 (내부자 거래) 수집기 — SEC EDGAR 기반.
+"""Form 4 (내부자 거래) 수집기 — SEC EDGAR 기반. (Phase 2)
 
-상태: 스캐폴드 (인터페이스만). 실제 구현은 Phase 2.
-
-구현 계획 (EDGAR):
-1. CIK 의 submissions JSON 에서 form_type == "4" 인 최근 공시 목록 추출.
+수집 흐름 (EDGAR):
+1. CIK 의 submissions JSON 에서 form == "4" / "4/A" 인 최근 공시 추출.
    - https://data.sec.gov/submissions/CIK{cik10}.json
-2. 각 공시의 Form 4 XML (ownershipDocument) 다운로드 후 raw 보관.
-   - https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/{primary_doc}.xml
-3. form4_parser 로 거래 명세(nonDerivativeTransaction / derivativeTransaction) 파싱.
-4. transaction_code 기준 매수/매도·옵션행사·계획거래 여부 분류 (parser 담당).
-5. accession_number 기준 중복 제거 후 정규화 dict 반환.
+2. 각 공시의 Form 4 XML(ownershipDocument) 다운로드 후 raw 보관.
+   - https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/{primary_doc}
+   - primaryDocument 가 xsl 렌더러 경로면 원본 XML 파일명만 사용.
+3. form4_parser 로 거래 명세 파싱(거래코드/플래그 분류는 parser 담당).
+4. accession_number / filing_date 를 각 거래 dict 에 부착해 반환.
 
-주의 (계획서 13장):
-- 요청 간 rate limit (EdgarClient 가 처리).
-- raw XML 보관으로 파싱 오류 시 재처리 가능.
+계약 (FR-007): collector 는 **정규화 dict 리스트를 반환만** 하고, DB 저장은
+호출 측(scripts/service)이 `crud.persist_form4_records` 로 수행한다.
+
+주의 (FR-005): 모든 HTTP 는 `EdgarClient` 경유 → User-Agent 미설정 시 차단.
 """
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
+from config.settings import settings
 from src.collectors.base import BaseCollector
+from src.parsers.form4_parser import parse_form4
+from src.services import normalize
+
+_FORM4_TYPES = {"4", "4/A"}
 
 
 class Form4Collector(BaseCollector):
@@ -35,8 +41,55 @@ class Form4Collector(BaseCollector):
             limit: 가져올 최근 Form 4 공시 수.
 
         Returns:
-            insider_transactions 적재용 정규화 dict 리스트.
-
-        TODO(Phase 2): EDGAR submissions → Form 4 XML 다운로드 → 파싱 → 정규화 구현.
+            insider_transactions 적재용 정규화 dict 리스트 (저장은 호출 측).
         """
-        raise NotImplementedError("Form4Collector.collect 는 Phase 2 에서 구현 예정입니다.")
+        cik_norm = normalize.normalize_cik(cik)
+        data = self.client.submissions(cik)  # UA 검증은 EdgarClient.get 에서 수행
+        recent = data.get("filings", {}).get("recent", {})
+
+        forms: list[str] = recent.get("form", [])
+        accessions: list[str] = recent.get("accessionNumber", [])
+        filing_dates: list[str] = recent.get("filingDate", [])
+        primary_docs: list[str] = recent.get("primaryDocument", [])
+
+        records: list[dict] = []
+        collected = 0
+        for i, form in enumerate(forms):
+            if collected >= limit:
+                break
+            if form not in _FORM4_TYPES:
+                continue
+
+            accession = accessions[i]
+            filing_date = normalize.parse_date(filing_dates[i]) if i < len(filing_dates) else None
+            doc = primary_docs[i] if i < len(primary_docs) else ""
+            # xsl 렌더러 경로(xslF345X05/...) → 원본 XML 파일명만 사용
+            if "/" in doc and doc.lower().startswith("xsl"):
+                doc = doc.split("/", 1)[1]
+
+            url = (
+                f"{settings.edgar_base_url}/Archives/edgar/data/"
+                f"{int(cik_norm)}/{accession.replace('-', '')}/{doc}"
+            )
+
+            try:
+                xml_text = self.client.get_text(url)
+            except Exception:  # noqa: BLE001  네트워크/HTTP 오류는 해당 공시만 건너뜀
+                continue
+
+            # raw 보관 (재처리용, FR-006)
+            self.save_raw(f"{accession}.xml", xml_text)
+
+            try:
+                recs = parse_form4(xml_text, source_url=url)
+            except ET.ParseError:
+                continue
+
+            for rec in recs:
+                rec["accession_number"] = accession
+                if rec.get("filing_date") is None:
+                    rec["filing_date"] = filing_date
+            records.extend(recs)
+            collected += 1
+
+        return records

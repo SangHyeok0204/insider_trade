@@ -48,8 +48,24 @@ class EdgarClient:
         if self.request_delay > 0:
             time.sleep(self.request_delay)
 
+    def _ensure_valid_user_agent(self) -> None:
+        """FR-005: 식별 가능한 User-Agent 강제.
+
+        기본값/예시 연락처(example.com)나 이메일 누락 시 라이브 호출 전에 차단한다.
+        (SEC 는 미설정 UA 요청을 403 으로 거부한다.)
+        """
+        ua = (self.user_agent or "").strip()
+        if "@" not in ua or "example.com" in ua.lower() or "your_email" in ua.lower():
+            raise RuntimeError(
+                "SEC_USER_AGENT 가 설정되지 않았습니다. .env 의 SEC_USER_AGENT 를 "
+                "실제 연락 가능한 이메일이 포함된 값으로 변경하세요 "
+                "(예: 'Ownership Dashboard you you@yourfirm.com'). "
+                "SEC EDGAR 는 식별 가능한 User-Agent 를 요구합니다. (FR-005)"
+            )
+
     def get(self, url: str, **kwargs) -> requests.Response:
-        """rate-limit 을 적용해 GET 요청을 보낸다."""
+        """rate-limit 을 적용해 GET 요청을 보낸다. (UA 미설정 시 즉시 차단)"""
+        self._ensure_valid_user_agent()
         self._throttle()
         resp = self._session.get(url, timeout=self.timeout, **kwargs)
         resp.raise_for_status()
