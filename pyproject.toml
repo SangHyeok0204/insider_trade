@@ -1,0 +1,17 @@
+[project]
+name = "ownership-dashboard"
+version = "0.1.0"
+description = "Global Ownership & Insider Flow Dashboard (미국 기관보유·내부자거래 모니터링 대시보드)"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.setuptools]
+packages = ["config", "src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

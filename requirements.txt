@@ -1,0 +1,33 @@
+# --- Core ---
+python-dotenv>=1.0.0
+pydantic>=2.6
+pydantic-settings>=2.2
+
+# --- Data collection (SEC EDGAR) ---
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.1
+pandas>=2.2
+
+# --- Database / ORM ---
+SQLAlchemy>=2.0.25
+alembic>=1.13
+# PostgreSQL driver (optional for MVP1 — SQLite is used by default)
+psycopg2-binary>=2.9
+
+# --- API ---
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+# --- Dashboard / Viz ---
+streamlit>=1.33
+plotly>=5.20
+
+# --- Scheduling ---
+APScheduler>=3.10
+
+# --- Logging ---
+loguru>=0.7
+
+# --- Testing ---
+pytest>=8.0

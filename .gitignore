@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Env / secrets
+.env
+
+# Local DB (SQLite)
+*.db
+ownership.db
+
+# Raw / processed data (원본 보관은 로컬, 버전관리 제외)
+data/raw/**
+data/processed/**
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# SDD working memory (state, not a deliverable)
+SPRINT.md
+
+# OMC session state (not a deliverable)
+.omc/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

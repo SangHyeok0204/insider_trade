@@ -1,0 +1,46 @@
+# =========================================================
+# Ownership Dashboard - Docker Compose
+#
+# MVP1 은 SQLite 로 동작하므로 DB 컨테이너 없이도 실행됩니다.
+# PostgreSQL 로 전환할 때 아래 db 서비스를 사용하세요.
+#
+#   docker compose up -d db        # PostgreSQL 만 기동
+#   docker compose up -d           # 전체 기동 (db + dashboard)
+# =========================================================
+services:
+  db:
+    image: postgres:16
+    container_name: ownership_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ownership
+      POSTGRES_PASSWORD: ownership
+      POSTGRES_DB: ownership
+    ports:
+      - "5432:5432"
+    volumes:
+      - ownership_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ownership"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dashboard:
+    build: .
+    container_name: ownership_dashboard
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://ownership:ownership@db:5432/ownership
+    env_file:
+      - .env
+    ports:
+      - "8501:8501"
+    command: streamlit run src/dashboard/app.py --server.address=0.0.0.0 --server.port=8501
+    # NOTE: Dockerfile 은 Phase 8(사내 호스팅) 단계에서 추가 예정.
+
+volumes:
+  ownership_pgdata:
