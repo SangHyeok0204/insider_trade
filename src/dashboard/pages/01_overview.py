@@ -19,11 +19,10 @@ from src.dashboard import data  # noqa: E402
 from src.dashboard.components.format import insider_display_df  # noqa: E402
 from src.dashboard.components.tables import dataframe_with_download  # noqa: E402
 
-st.set_page_config(page_title="Overview", page_icon="🏠", layout="wide")
-st.title("🏠 Overview")
+st.title("Overview")
 st.caption("전체 적재 현황 요약")
 
-if st.button("🔄 새로고침"):
+if st.button("새로고침"):
     st.cache_data.clear()
     st.rerun()
 

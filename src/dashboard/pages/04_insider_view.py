@@ -19,15 +19,14 @@ from src.dashboard import data  # noqa: E402
 from src.dashboard.components.format import insider_display_df  # noqa: E402
 from src.dashboard.components.tables import dataframe_with_download  # noqa: E402
 
-st.set_page_config(page_title="Insider View", page_icon="👤", layout="wide")
-st.title("👤 Insider View")
+st.title("Insider View")
 st.caption("최근 내부자 매수/매도 (전체 종목) · 공개시장 / 계획거래 / 옵션행사 필터")
 
 col_l, col_r = st.columns([4, 1])
 col_l.caption(
     "ⓘ '공개시장만 + 10b5-1/옵션 제외' 를 켜면 신호로서 의미 있는 자발적 매수/매도만 남습니다. (FR-013)"
 )
-if col_r.button("🔄 새로고침", width="stretch"):
+if col_r.button("새로고침", width="stretch"):
     st.cache_data.clear()
     st.rerun()
 

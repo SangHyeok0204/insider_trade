@@ -19,13 +19,12 @@ from src.dashboard import data  # noqa: E402
 from src.dashboard.components.format import insider_display_df  # noqa: E402
 from src.dashboard.components.tables import dataframe_with_download  # noqa: E402
 
-st.set_page_config(page_title="Stock View", page_icon="📈", layout="wide")
-st.title("📈 Stock View")
+st.title("Stock View")
 st.caption("종목별 상세 — 내부자 거래 / 기관 보유 / 13D·13G")
 
 col_t, col_r = st.columns([4, 1])
 ticker = col_t.text_input("티커 입력", value="TSLA").strip().upper()
-if col_r.button("🔄 새로고침", width="stretch"):
+if col_r.button("새로고침", width="stretch"):
     st.cache_data.clear()
     st.rerun()
 

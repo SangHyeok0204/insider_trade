@@ -11,8 +11,7 @@ if str(_ROOT) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="Theme View", page_icon="🧩", layout="wide")
-st.title("🧩 Theme View")
+st.title("Theme View")
 st.caption("테마별 Ownership Flow Score · 수급 강도 랭킹")
 
 THEMES = [

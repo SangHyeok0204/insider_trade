@@ -21,43 +21,39 @@ if str(_ROOT) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from src.db.database import engine  # noqa: E402
+from src.dashboard.about import MENU_ITEMS  # noqa: E402
 
 st.set_page_config(
-    page_title="Ownership & Insider Flow",
-    page_icon="📊",
+    page_title="insider-dashboard",
     layout="wide",
+    menu_items=MENU_ITEMS,  # 화면 안내·주의사항 → 우측 상단 ⋮ 메뉴 > About
 )
 
-st.title("📊 미국 기관보유·내부자거래 모니터링 대시보드")
-st.caption("Global Ownership & Insider Flow Dashboard — Form 4 / 13F / 13D·13G")
-
-# --- DB 연결 상태 표시 ---
-try:
-    with engine.connect():
-        st.success(f"DB 연결 OK  ·  엔진: `{engine.url.render_as_string(hide_password=True)}`")
-except Exception as exc:  # noqa: BLE001
-    st.error(f"DB 연결 실패: {exc}")
-    st.info("`python scripts/init_db.py` 를 먼저 실행해 DB 를 초기화하세요.")
-
-st.divider()
-
+# 사이드바 좌상단 브랜드(페이지 목록 위). st.navigation 기본 'app' 항목은 노출되지 않음.
 st.markdown(
     """
-### 화면 안내 (왼쪽 사이드바)
-- **01 Overview** — 전체 이벤트 요약
-- **02 Stock View** — 종목별 상세 (내부자 거래 / 기관 보유 / 13D·13G)
-- **03 Investor View** — 기관별 포트폴리오 변화
-- **04 Insider View** — 내부자 거래 중심
-- **05 13D/13G Events** — 대량보유 이벤트
-- **06 Theme View** — 테마별 수급
-
-> 현재는 **스캐폴드(골격)** 단계입니다. 각 화면은 해당 Phase 의 수집기가 데이터를
-> 적재하면 채워집니다. (MVP1: Form 4 → Insider/Stock View)
-"""
+    <style>
+    [data-testid="stSidebarNav"]::before {
+        content: "insider-dashboard";
+        display: block;
+        margin: 14px 16px 6px 16px;
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
-st.warning(
-    "참고: 13F 는 분기 말 기준 보유 현황으로 분기 지연 데이터입니다. "
-    "Form 4 매도는 항상 부정적 신호가 아니므로 거래 코드/설명을 함께 확인하세요."
-)
+# 멀티페이지 네비게이션 (entrypoint 'app' 미노출, Overview 가 기본 랜딩)
+_pages = [
+    st.Page("pages/01_overview.py", title="Overview", default=True),
+    st.Page("pages/02_stock_view.py", title="Stock View"),
+    st.Page("pages/03_investor_view.py", title="Investor View"),
+    st.Page("pages/04_insider_view.py", title="Insider View"),
+    st.Page("pages/05_13d_13g_events.py", title="13D/13G Events"),
+    st.Page("pages/06_theme_view.py", title="Theme View"),
+]
+
+st.navigation(_pages).run()

@@ -11,8 +11,7 @@ if str(_ROOT) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="13D/13G Events", page_icon="🚨", layout="wide")
-st.title("🚨 13D / 13G Events")
+st.title("13D / 13G Events")
 st.caption("신규 13D/13G · 보유비율 변화 · activist 진입")
 
 st.info("스캐폴드 단계입니다. Phase 4(13D/13G) 적재 후 이벤트 목록/타임라인이 표시됩니다.")
