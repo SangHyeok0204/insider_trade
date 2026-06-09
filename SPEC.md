@@ -50,13 +50,16 @@ AI 이상탐지(FR-070대)는 **설계 미승인 신규 범위**로, 별도 설�
 - **FR-011** CIK / ticker / CUSIP / 날짜를 표준화하는 정규화 헬퍼를 제공한다 (`normalize_cik`, `pad_cik`, `normalize_ticker`, `parse_date`).
 - **FR-012** **13F `value` 단위 정규화:** filing_date 기준 **2023-01-03 이후 제출분 = 달러, 이전 = 천달러**. `market_value`를 절대금액으로 저장할 때 이 경계로 단위를 정규화한다.
 - **FR-013** Form 4 거래에 `is_planned_trade`(10b5-1) / `is_option_exercise` / `is_open_market` 플래그를 부여한다. 매도가 항상 부정 신호가 아님을 데이터로 구분할 수 있어야 한다.
+- **FR-014** 13F·13D/G 보유 종목은 CUSIP을 1차 식별자로 가지므로, **OpenFIGI `/v3/mapping`**(`idType=ID_CUSIP`)로 CUSIP → (`ticker`, `figi`, `exchange`, `security_type`, `name`)을 매핑한다. 한 CUSIP의 다중 결과는 우선순위 **① `exchCode="US"` ∧ `marketSector="Equity"` → ② `marketSector="Equity"` → ③ 첫 결과**로 1건을 선택한다. 키 미사용 기준 **배치 10건 · 25 req/10초** 한도를 준수하며, SSL은 `verify=True`를 유지한다(사내 프록시 CA는 시스템 신뢰저장소 경유). Form 4는 XML이 ticker·CIK를 직접 제공하므로 본 매핑 대상이 아니다. (2026-06-09 개정 추가)
+- **FR-015** CUSIP 매핑 결과는 **`securities_master`(cusip 자연키)** 에 캐시하며, **미캐시 CUSIP에 대해서만** OpenFIGI를 호출한다(멱등·중복호출 방지). 매핑 실패분(미상장·사모·채권 등)은 **`map_status='unmapped'` 음성 캐시**로 재조회를 막고 `ticker`는 **NULL로 보존**한다. INFOTABLE에 `FIGI`가 있으면 **폴백 식별자**로 사용한다. 적재 진입점은 행별 조회 전 **배치 prime**(미스 일괄 매핑)을 먼저 호출한다. (2026-06-09 개정 추가)
+- **FR-016** CUSIP↔ISIN 변환은 **ISO 6166 체크디짓(수식)** 으로 API 없이 계산한다(`cusip_to_isin`, `validate_cusip`). FR-011 정규화 헬퍼를 확장한다. (2026-06-09 개정 추가)
 
 ### 2.3 데이터베이스 (Persistence)
 
-- **FR-020** DB 스키마는 **12개 테이블**로 구성된다: `issuer_master`, `investor_master`, `insider_master`, `filing_events`, `insider_transactions`, `holdings_13f`, `holdings_13f_changes`, `beneficial_ownership_events`, `stock_signal_daily`, `theme_master`, `theme_constituents`, `theme_signal_daily`.
+- **FR-020** DB 스키마는 **13개 테이블**로 구성된다: `issuer_master`, `investor_master`, `insider_master`, `filing_events`, `insider_transactions`, `holdings_13f`, `holdings_13f_changes`, `beneficial_ownership_events`, `stock_signal_daily`, `theme_master`, `theme_constituents`, `theme_signal_daily`, **`securities_master`**. ※ `securities_master`(CUSIP 키 증권 레퍼런스/OpenFIGI 매핑 캐시)는 **2026-06-09 Spec Amendment**로 12→13 추가됨 (FR-014/015 연계).
 - **FR-021** MVP DB는 **SQLite**, 단 모델은 **DB 비종속**으로 설계해 `DATABASE_URL`만 바꾸면 PostgreSQL로 전환 가능해야 한다. `settings.is_sqlite`로 분기.
 - **FR-022** `init_db`는 테이블 생성 + 예시 테마 10건 시드를 수행하며 **멱등(idempotent)** 이어야 한다 (재실행 시 중복/에러 없음).
-- **FR-023** `crud`는 마스터 테이블 **get-or-create**, `filing_exists`(=`accession_number` 기준 중복방지), ticker별 조회를 제공한다.
+- **FR-023** `crud`는 마스터 테이블 **get-or-create**(issuer / investor / insider / **security**[`cusip` 자연키, 2026-06-09 추가]), `filing_exists`(=`accession_number` 기준 중복방지), ticker별 조회를 제공한다.
 
 ### 2.4 집계·스코어링 (Aggregation & Scoring)
 
@@ -105,6 +108,7 @@ AI 이상탐지(FR-070대)는 **설계 미승인 신규 범위**로, 별도 설�
 - **INV-005** 패키지는 설치형이 아니라 **프로젝트 루트 기준 절대 import**(`from src...`, `from config...`)를 쓴다 → 스크립트/대시보드는 반드시 루트에서 실행.
 - **INV-006** Windows cp949 콘솔: 스크립트 stdout에 **이모지 금지**(`UnicodeEncodeError`). 대시보드(브라우저 UTF-8)는 무관.
 - **INV-007** `settings`(pydantic-settings) **단일 인스턴스**를 모든 모듈이 `from config.settings import settings`로 공유한다.
+- **INV-008** 외부 식별자 매핑(OpenFIGI)은 **캐시 우선·미스만 호출**하고 **음성 결과(`unmapped`)도 캐시**해 외부 API 호출을 멱등·최소화한다. 매핑 행은 출처(`map_source`)·시각(`mapped_at`, UTC)을 저장한다(INV-002/003 연계). (2026-06-09 추가)
 
 ---
 

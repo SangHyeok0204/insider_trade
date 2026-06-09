@@ -293,6 +293,26 @@ class ThemeSignalDaily(TimestampMixin, Base):
     beneficial_ownership_event_count: Mapped[int | None] = mapped_column(Integer)
 
 
+# =========================================================
+# 6.13 securities_master — CUSIP 키 증권 레퍼런스 / 매핑 캐시
+# =========================================================
+class SecuritiesMaster(TimestampMixin, Base):
+    __tablename__ = "securities_master"
+
+    security_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    cusip: Mapped[str | None] = mapped_column(String(12), unique=True, index=True)  # 자연키 (FR-020)
+    isin: Mapped[str | None] = mapped_column(String(12))                            # ISO 6166 수식 파생(FR-016)
+    figi: Mapped[str | None] = mapped_column(String(20), index=True)                # OpenFIGI 또는 INFOTABLE 폴백
+    ticker: Mapped[str | None] = mapped_column(String(20), index=True)              # 매핑 실패 시 NULL
+    name: Mapped[str | None] = mapped_column(String(255))
+    exchange: Mapped[str | None] = mapped_column(String(50))                        # OpenFIGI exchCode
+    security_type: Mapped[str | None] = mapped_column(String(50))                  # OpenFIGI securityType
+    market_sector: Mapped[str | None] = mapped_column(String(50))                  # OpenFIGI marketSector
+    map_status: Mapped[str | None] = mapped_column(String(20))                     # 'mapped'|'unmapped'|'error'
+    map_source: Mapped[str | None] = mapped_column(String(50), default="openfigi") # INV-008
+    mapped_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True)) # UTC, INV-003, nullable
+
+
 __all__ = [
     "IssuerMaster",
     "InvestorMaster",
@@ -306,4 +326,5 @@ __all__ = [
     "ThemeMaster",
     "ThemeConstituent",
     "ThemeSignalDaily",
+    "SecuritiesMaster",
 ]

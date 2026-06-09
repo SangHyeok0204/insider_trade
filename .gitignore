@@ -10,6 +10,9 @@ venv/
 # Env / secrets
 .env
 
+# 사내 프록시 CA 인증서 (환경 종속, 버전관리 제외)
+certs/
+
 # Local DB (SQLite)
 *.db
 ownership.db

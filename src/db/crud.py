@@ -105,6 +105,31 @@ def list_insider_transactions_by_ticker(
 
 
 # --------------------------------------------------------
+# Security (FR-023)
+# --------------------------------------------------------
+def get_or_create_security(
+    db: Session,
+    *,
+    cusip: str,
+    **fields,
+) -> models.SecuritiesMaster:
+    """cusip 자연키 기준으로 security 를 찾고 없으면 생성한다 (FR-023, INV-004).
+
+    get_or_create_issuer 패턴과 동일: cusip 조회 → 존재하면 반환, 없으면 생성·flush·반환.
+    """
+    existing = db.scalar(
+        select(models.SecuritiesMaster).where(models.SecuritiesMaster.cusip == cusip)
+    )
+    if existing:
+        return existing
+
+    security = models.SecuritiesMaster(cusip=cusip, **fields)
+    db.add(security)
+    db.flush()
+    return security
+
+
+# --------------------------------------------------------
 # Insider
 # --------------------------------------------------------
 def get_or_create_insider(

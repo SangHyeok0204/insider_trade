@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8000)
 
+    # ---- OpenFIGI (CUSIP→ticker 매핑, FR-014/015) ----
+    # API 키 미설정 시 배치 10건·25 req/10s 한도 적용. 키 있으면 배치 100·250 req/10s.
+    openfigi_base_url: str = Field(default="https://api.openfigi.com/v3")
+    openfigi_api_key: str = Field(default="")       # 있으면 배치 100·250req/10s
+    openfigi_request_delay: float = Field(default=0.25)  # 키 없음 보수값
+    openfigi_max_retries: int = Field(default=4)
+
     # ---- Logging ----
     log_level: str = Field(default="INFO")
 
