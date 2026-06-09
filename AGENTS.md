@@ -102,9 +102,10 @@ python scripts/run_all_jobs.py                          # 스케줄러
 
 ## Git Workflow
 
-> ⚠️ 현재 **git 미초기화** 상태. 규칙 7·8(버전 bump/릴리스 태그)을 활성화하려면 `git init` 필요.
+> ✅ git 초기화 완료(2026-06-09). **단일 repo = 프로젝트 루트 `ownership_dashboard/` 1개만** 둔다.
+> 하위 폴더에서 `git init` 금지(중첩 repo 사고 방지). 기본 브랜치 `main`, 원격 `origin`=GitHub.
 
-- `master` — stable, always releasable
+- `main` — stable, always releasable (기본 브랜치)
 - Feature/fix 브랜치: `feat/<issue-number>-<short-description>`
 - Developer PR → Spec Reviewer ✅ → Code Reviewer ✅ → 사람 스모크 ✅ → 사용자 머지
 - master 머지마다 버전 bump + GitHub 릴리스 태그
