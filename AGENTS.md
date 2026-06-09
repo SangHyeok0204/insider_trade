@@ -66,6 +66,7 @@ pip install -r requirements.txt              # sqlalchemy/pydantic 기설치, fa
 copy .env.example .env                        # SEC_USER_AGENT를 실제 연락처로 변경 (Windows)
 python scripts/init_db.py                      # 테이블 생성 + 테마 10건 시드 (idempotent)
 streamlit run src/dashboard/app.py
+powershell -File scripts/run_dashboard.ps1     # 사내망 공개(192.168.199.121:8501, 무인증, localhost 미개방)
 uvicorn src.api.main:app --reload --port 8000  # http://localhost:8000/docs
 python scripts/run_form4_collection.py --cik 1318605   # 현재 스텁
 python scripts/run_all_jobs.py                          # 스케줄러
